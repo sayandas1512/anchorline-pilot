@@ -6,7 +6,7 @@ import { q } from "./db";
 
 let client: GoogleGenAI | null = null;
 function ai() {
-  if (!client) client = new GoogleGenAI({ apiKey: env.geminiKey });
+  if (!client) client = new GoogleGenAI({ apiKey: env.geminiKey, apiVersion: "v1beta" });
   return client;
 }
 

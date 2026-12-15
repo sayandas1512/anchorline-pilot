@@ -5,7 +5,7 @@ export const env = {
   alpacaKey: process.env.ALPACA_API_KEY_ID ?? "",
   alpacaSecret: process.env.ALPACA_API_SECRET_KEY ?? "",
   geminiKey: process.env.GEMINI_API_KEY ?? "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-flash-latest",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash",
   // USD per 1M tokens, used for the daily running-cost figure (paid-tier list price; free tier bills $0).
   geminiInPrice: Number(process.env.GEMINI_PRICE_IN ?? 0.3),
   geminiOutPrice: Number(process.env.GEMINI_PRICE_OUT ?? 2.5),
