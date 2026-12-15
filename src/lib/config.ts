@@ -12,6 +12,9 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL ?? "",
   gmailUser: process.env.GMAIL_USER ?? "",
   gmailPass: (process.env.GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, ""),
+  // Optional no-password route: a Google Apps Script web app in the Gmail account (see bridge/gmail-bridge.gs).
+  gmailBridgeUrl: process.env.GMAIL_BRIDGE_URL ?? "",
+  gmailBridgeSecret: process.env.GMAIL_BRIDGE_SECRET ?? "",
   reportTo: process.env.REPORT_TO || "squad_1@pg27.mesaschool.co",
   // Only emails from this domain are read at all (the mailbox may be a personal one).
   allowedSenderDomain: (process.env.ALLOWED_SENDER_DOMAIN || "pg27.mesaschool.co").toLowerCase(),

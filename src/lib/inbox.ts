@@ -6,7 +6,7 @@ import { alpaca } from "./alpaca";
 import { env, Rules, RulesSchema } from "./config";
 import { kvGet, kvSet, one, q } from "./db";
 import { generateJson } from "./gemini";
-import { esc, sendMail } from "./mail";
+import { bridge, esc, mailConfigured, sendMail } from "./mail";
 import { sendDailyReport } from "./report";
 import { currentRules, describeRules, safetyCheck, saveRules } from "./rules";
 
@@ -109,7 +109,23 @@ export async function handleEmail(m: { messageId: string; from: string; subject:
     [m.messageId, from, env.gmailUser, m.subject, m.text.slice(0, 20000), auth.verified],
   );
   if (!row) return "already handled";
+  try {
+    return await actOnEmail(row.id, m, from, isKarthik, auth);
+  } catch (e) {
+    // Let the next tick retry this email instead of dropping it.
+    await q("delete from emails where id = $1", [row.id]).catch(() => {});
+    throw e;
+  }
+}
 
+async function actOnEmail(
+  rowId: number,
+  m: { messageId: string; subject: string; text: string },
+  from: string,
+  isKarthik: boolean,
+  auth: { verified: boolean; note: string },
+): Promise<string> {
+  const row = { id: rowId };
   const cur = await currentRules();
   const c = await generateJson({
     purpose: "email",
@@ -187,7 +203,8 @@ ${await context()}`,
 
 /** Check the inbox for new mail and handle each message once. */
 export async function processInbox(): Promise<string> {
-  if (!env.gmailUser || !env.gmailPass) return "mail not configured";
+  if (!mailConfigured()) return "mail not configured";
+  if (env.gmailBridgeUrl) return processInboxViaBridge();
   const client = new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
@@ -232,6 +249,32 @@ export async function processInbox(): Promise<string> {
     }
   } finally {
     await client.logout().catch(() => {});
+  }
+  return out.join(" | ") || "no new mail";
+}
+
+/** Same as processInbox, through the Apps Script bridge. Already-handled messages are skipped by message id. */
+async function processInboxViaBridge(): Promise<string> {
+  const r = await bridge<{ items: { messageId: string; from: string; subject: string; text: string; authResults: string }[] }>("list", { days: 4 });
+  const out: string[] = [];
+  for (const m of r.items) {
+    if (!m.from.endsWith(`@${env.allowedSenderDomain}`)) continue;
+    const seen = await one("select 1 from emails where message_id = $1", [m.messageId]);
+    if (seen) continue;
+    try {
+      const text = m.text.replace(/\n>.*$/gs, "").replace(/\nOn .{10,120} wrote:[\s\S]*$/, "").trim();
+      const res = await handleEmail({
+        messageId: m.messageId,
+        from: m.from,
+        subject: m.subject,
+        text,
+        headers: new Map([["authentication-results", m.authResults]]),
+      });
+      out.push(`${m.from}: ${res}`);
+    } catch (e) {
+      out.push(`${m.from}: error ${String(e).slice(0, 150)}`);
+      break;
+    }
   }
   return out.join(" | ") || "no new mail";
 }
