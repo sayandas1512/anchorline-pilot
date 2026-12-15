@@ -525,6 +525,11 @@ async function scanAndTrade(ctx: { days: string[]; today: string; canTrade: bool
     `read ${collected.items.length} (${Object.entries(collected.counts).map(([k, n]) => `${k}: ${n}`).join(", ")})`,
     `${pairs.length} new, ${shortlist.length} passed screen, ${inputs.length} to analyst, bar ${bar.toFixed(2)}`,
     placed.length ? `BUY ${placed.join(", ")}` : "no buys",
+    `analyst top: ${[...verdicts]
+      .sort((a, b) => b.confidence - a.confidence)
+      .slice(0, 5)
+      .map((v) => `${v.symbol} ${v.buy ? "buy" : "pass"} ${v.confidence.toFixed(2)}`)
+      .join(", ")}`,
     watch.length ? `watch: ${watch.join(", ")}` : "",
     collected.errors.length ? `errors: ${collected.errors.join(" | ")}` : "",
   ]

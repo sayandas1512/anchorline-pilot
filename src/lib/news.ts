@@ -22,7 +22,7 @@ const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@" })
 
 // Recaps and market-colour pieces are reactions to news, not news. Skip them.
 export const NOISE =
-  /(stocks? (?:moving|to watch)|movers|top (?:gainers|losers)|pre-?market|after-?hours|mid-?day|market (?:wrap|update|clubhouse)|earnings (?:scheduled|preview|calendar)|options activity|whale|unusual options|short interest|52-week|price target|analyst ratings?|why .* (?:shares|stock) (?:is|are) (?:trading|moving|falling|rising)|here's why|what's going on|trading higher|trading lower|shares are|class action|investor alert|shareholder alert|lawsuit filed|deadline reminder|investigation of)/i;
+  /(stocks? (?:moving|to watch)|movers|top (?:gainers|losers)|pre-?market|after-?hours|mid-?day|market (?:wrap|update|clubhouse)|earnings (?:scheduled|preview|calendar)|options activity|whale|unusual options|short interest|52-week|price target|target price|analyst ratings?|upgrades? .* to|downgrades? .* to|top pick|maintains (?:buy|hold|sell)|why .* (?:shares|stock) (?:is|are) (?:trading|moving|falling|rising)|here's why|what's going on|trading higher|trading lower|shares are|class action|investor alert|shareholder alert|lawsuit filed|deadline reminder|investigation of)/i;
 
 export function clean(s: unknown): string {
   return String(s ?? "")
@@ -38,13 +38,34 @@ export function clean(s: unknown): string {
     .trim();
 }
 
-export function sourceFromAuthor(author: string): string {
-  const a = (author || "").toLowerCase();
+/**
+ * The trust key for an item: the outlet that actually published it (from the link), so learning is per outlet.
+ * Company press-release wires are labelled as such; everything else by its site name.
+ */
+export function sourceFromAuthor(author: string, url = ""): string {
+  const a = `${author || ""} ${url}`.toLowerCase();
   if (/business ?wire/.test(a)) return "Business Wire (press release)";
   if (/globe ?newswire/.test(a)) return "GlobeNewswire (press release)";
   if (/pr ?newswire/.test(a)) return "PR Newswire (press release)";
-  if (/accesswire|access newswire/.test(a)) return "ACCESSWIRE (press release)";
-  return "Benzinga newsroom";
+  if (/accesswire|accessnewswire/.test(a)) return "ACCESSWIRE (press release)";
+  if (/benzinga/.test(a)) return "Benzinga";
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    const known: Record<string, string> = {
+      "marketscreener.com": "MarketScreener",
+      "reuters.com": "Reuters",
+      "cnbc.com": "CNBC",
+      "seekingalpha.com": "Seeking Alpha",
+      "fool.com": "Motley Fool",
+      "investing.com": "Investing.com",
+      "finance.yahoo.com": "Yahoo Finance",
+      "sec.gov": "SEC filing (via news feed)",
+    };
+    for (const [d, name] of Object.entries(known)) if (host === d || host.endsWith(`.${d}`)) return name;
+    return host || "Alpaca news feed";
+  } catch {
+    return "Alpaca news feed";
+  }
 }
 
 async function fromAlpaca(since: Date): Promise<NewsItem[]> {
@@ -65,7 +86,7 @@ async function fromAlpaca(since: Date): Promise<NewsItem[]> {
       if (!symbols.length || !n.url) continue;
       out.push({
         id: `alpaca-${n.id}`,
-        source: sourceFromAuthor(n.author),
+        source: sourceFromAuthor(n.author, n.url),
         headline: clean(n.headline),
         summary: clean(n.summary).slice(0, 600),
         url: n.url,
