@@ -67,7 +67,7 @@ function list(b) {
   const days = Math.min(Number(b.days || 3), 14);
   const to = b.to && String(b.to).indexOf("+") > 0 ? String(b.to).toLowerCase() : "";
   // Plus-address mode: every sender, but only mail addressed to the bot. Otherwise: only the school's domain.
-  const query = (to ? "to:" + to : "from:" + ALLOWED_DOMAIN) + " newer_than:" + days + "d";
+  const query = (to ? "deliveredto:" + to : "from:" + ALLOWED_DOMAIN) + " newer_than:" + days + "d";
   const threads = GmailApp.search(query, 0, 30);
   const me = Session.getEffectiveUser().getEmail().toLowerCase();
   const items = [];
@@ -76,8 +76,9 @@ function list(b) {
       const from = (m.getFrom().match(/<([^>]+)>/) || [null, m.getFrom()])[1].trim().toLowerCase();
       if (from === me || (to && from === to)) return;
       if (to) {
-        const rcpt = (m.getTo() + "," + m.getCc()).toLowerCase();
-        if (rcpt.indexOf(to) < 0) return;
+        // The search matched the thread; keep only messages actually delivered to the bot's address.
+        const delivered = (m.getHeader("Delivered-To") + "," + m.getTo() + "," + m.getCc()).toLowerCase();
+        if (delivered.indexOf(to) < 0) return;
       } else if (!fromAllowedDomain(from)) return;
       items.push({
         id: m.getId(),
