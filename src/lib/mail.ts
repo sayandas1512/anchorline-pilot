@@ -56,9 +56,11 @@ export async function sendMail(m: {
         text: m.text,
         inReplyTo: m.inReplyTo,
         fromName: "Anchorline Pilot",
+        fromAddress: env.inboxAddress || undefined,
       })
     : await smtp().sendMail({
-        from: `Anchorline Pilot <${env.gmailUser}>`,
+        from: `Anchorline Pilot <${env.inboxAddress || env.gmailUser}>`,
+        replyTo: env.inboxAddress || undefined,
         to: m.to,
         cc: m.cc?.length ? m.cc : undefined,
         subject: m.subject,
