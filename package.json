@@ -1,0 +1,38 @@
+{
+  "name": "anchorline-pilot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autonomous news-driven paper-trading pilot for Anchorline Capital (Alpaca paper, Gemini, Neon, Gmail, Vercel).",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@neondatabase/serverless": "^1.2.2",
+    "fast-xml-parser": "^5.12.1",
+    "imapflow": "^2.15.0",
+    "mailparser": "^3.15.5",
+    "next": "^16.5.1",
+    "nodemailer": "^10.6.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

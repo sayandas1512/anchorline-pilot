@@ -1,0 +1,57 @@
+name: Market session
+
+# GitHub throttles schedules on new repos, so this job stays awake through the US session and wakes the system
+# every 5 minutes itself. Several start times; the concurrency group keeps only one running.
+on:
+  schedule:
+    - cron: "45 12 * * 1-5"
+    - cron: "30 13 * * 1-5"
+    - cron: "15 14 * * 1-5"
+    - cron: "30 16 * * 1-5"
+  workflow_dispatch:
+
+concurrency:
+  group: market-session
+  cancel-in-progress: false
+
+env:
+  STOP_UTC: "21:30"
+  EVERY_SECONDS: "300"
+
+jobs:
+  first-half:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Wake the system every 5 minutes
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          stop=$(date -u -d "today ${STOP_UTC}" +%s)
+          budget=$(( $(date -u +%s) + 340*60 ))
+          [ "$budget" -lt "$stop" ] && stop=$budget
+          while [ "$(date -u +%s)" -lt "$stop" ]; do
+            echo "== $(date -u +%H:%M) UTC"
+            curl -sS --max-time 290 -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL%/}/api/tick" | head -c 800 || true
+            echo
+            sleep "$EVERY_SECONDS"
+          done
+  second-half:
+    needs: first-half
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Keep waking the system until after the close
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          stop=$(date -u -d "today ${STOP_UTC}" +%s)
+          while [ "$(date -u +%s)" -lt "$stop" ]; do
+            echo "== $(date -u +%H:%M) UTC"
+            curl -sS --max-time 290 -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL%/}/api/tick" | head -c 800 || true
+            echo
+            sleep "$EVERY_SECONDS"
+          done

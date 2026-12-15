@@ -1,0 +1,83 @@
+// Thin Postgres access over Neon's serverless driver.
+import { Pool, neon } from "@neondatabase/serverless";
+import { env } from "./config";
+
+let _sql: ReturnType<typeof neon> | null = null;
+function client() {
+  if (!_sql) _sql = neon(env.databaseUrl);
+  return _sql;
+}
+
+/** Run a parameterised query and return rows. */
+export async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  const rows = await client().query(text, params);
+  return rows as T[];
+}
+
+export async function one<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T | null> {
+  const rows = await q<T>(text, params);
+  return rows[0] ?? null;
+}
+
+export async function kvGet<T>(key: string): Promise<T | null> {
+  const r = await one<{ value: T }>("select value from kv where key = $1", [key]);
+  return r ? r.value : null;
+}
+
+export async function kvSet(key: string, value: unknown): Promise<void> {
+  await q(
+    "insert into kv (key, value, updated_at) values ($1, $2, now()) on conflict (key) do update set value = excluded.value, updated_at = now()",
+    [key, JSON.stringify(value)],
+  );
+}
+
+/**
+ * Run fn while holding a Postgres advisory lock, so two heartbeats never trade at the same time.
+ * Uses a dedicated pooled connection because advisory locks are per-session.
+ */
+export async function withLock<T>(lockId: number, fn: () => Promise<T>): Promise<{ ran: boolean; result?: T }> {
+  const pool = new Pool({ connectionString: env.databaseUrl });
+  const conn = await pool.connect();
+  try {
+    const r = await conn.query("select pg_try_advisory_lock($1) as ok", [lockId]);
+    if (!r.rows[0]?.ok) return { ran: false };
+    try {
+      return { ran: true, result: await fn() };
+    } finally {
+      await conn.query("select pg_advisory_unlock($1)", [lockId]);
+    }
+  } finally {
+    conn.release();
+    await pool.end();
+  }
+}
+
+/** Mark a once-per-day phase as done. Returns false if it already ran today. */
+export async function claimOnce(day: string, phase: string): Promise<boolean> {
+  const rows = await q(
+    "insert into runs (day, phase, status) values ($1, $2, 'running') on conflict do nothing returning id",
+    [day, `once:${phase}`],
+  );
+  return rows.length > 0;
+}
+
+export async function finishOnce(day: string, phase: string, status: string, detail = ""): Promise<void> {
+  await q("update runs set status = $3, detail = $4, finished_at = now() where day = $1 and phase = $2", [
+    day,
+    `once:${phase}`,
+    status,
+    detail.slice(0, 2000),
+  ]);
+}
+
+export async function releaseOnce(day: string, phase: string): Promise<void> {
+  await q("delete from runs where day = $1 and phase = $2", [day, `once:${phase}`]);
+}
+
+export async function logRun(phase: string, status: string, detail: string): Promise<void> {
+  await q("insert into runs (day, phase, status, detail, finished_at) values (current_date, $1, $2, $3, now())", [
+    phase,
+    status,
+    detail.slice(0, 4000),
+  ]);
+}

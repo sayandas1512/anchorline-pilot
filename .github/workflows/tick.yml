@@ -1,0 +1,25 @@
+name: Pilot heartbeat
+
+# Wakes the system every 10 minutes around the clock (inbox replies, reports). The app decides what to do from the market clock.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      query:
+        description: "Optional query string, e.g. dry=1&scan=1 or report=1"
+        required: false
+        default: ""
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Run one tick
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          QUERY: ${{ github.event.inputs.query }}
+        run: |
+          curl -sS --max-time 320 -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL%/}/api/tick?${QUERY}" | head -c 2000

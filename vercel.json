@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["iad1"],
+  "crons": [
+    { "path": "/api/tick", "schedule": "20 13 * * 1-5" },
+    { "path": "/api/tick", "schedule": "50 13 * * 1-5" },
+    { "path": "/api/tick", "schedule": "45 14 * * 1-5" },
+    { "path": "/api/tick", "schedule": "30 16 * * 1-5" },
+    { "path": "/api/tick", "schedule": "30 18 * * 1-5" },
+    { "path": "/api/tick", "schedule": "45 20 * * 1-5" },
+    { "path": "/api/tick", "schedule": "15 21 * * 1-5" }
+  ]
+}
