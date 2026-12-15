@@ -13,6 +13,8 @@ export const env = {
   gmailUser: process.env.GMAIL_USER ?? "",
   gmailPass: (process.env.GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, ""),
   reportTo: process.env.REPORT_TO || "squad_1@pg27.mesaschool.co",
+  // Only emails from this domain are read at all (the mailbox may be a personal one).
+  allowedSenderDomain: (process.env.ALLOWED_SENDER_DOMAIN || "pg27.mesaschool.co").toLowerCase(),
   commandFrom: (process.env.COMMAND_FROM || "squad_1@pg27.mesaschool.co").toLowerCase(),
   secUserAgent: process.env.SEC_USER_AGENT || "AnchorlinePilot research-bot@example.com",
   cronSecret: process.env.CRON_SECRET ?? "",

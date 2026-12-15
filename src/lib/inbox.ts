@@ -201,7 +201,7 @@ export async function processInbox(): Promise<string> {
     const lock = await client.getMailboxLock("INBOX");
     try {
       const lastUid = (await kvGet<number>("imapLastUid")) ?? 0;
-      const uids = ((await client.search({ since: new Date(Date.now() - 7 * 86400_000) }, { uid: true })) || []).filter((u) => u > lastUid).slice(0, 15);
+      const uids = ((await client.search({ since: new Date(Date.now() - 7 * 86400_000), from: env.allowedSenderDomain }, { uid: true })) || []).filter((u) => u > lastUid).slice(0, 15);
       let maxUid = lastUid;
       for (const uid of uids) {
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
@@ -209,7 +209,8 @@ export async function processInbox(): Promise<string> {
         const p = await simpleParser(msg.source);
         const from = p.from?.value?.[0]?.address ?? "";
         maxUid = Math.max(maxUid, uid);
-        if (!from || from.toLowerCase() === env.gmailUser.toLowerCase()) continue;
+        // Privacy: only the school's domain is ever read, stored or sent to the AI. Everything else is left untouched.
+        if (!from || !from.toLowerCase().endsWith(`@${env.allowedSenderDomain}`) || from.toLowerCase() === env.gmailUser.toLowerCase()) continue;
         try {
           const r = await handleEmail({
             messageId: p.messageId ?? `uid-${uid}`,
