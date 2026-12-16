@@ -319,7 +319,7 @@ async function manageExits(days: string[], today: string, nyMinutes: number, tp:
   const account = await alpaca.account();
   const equity = Number(account.equity);
   const out: string[] = [];
-  const nearClose = nyMinutes >= hm(15, 40);
+  const nearClose = nyMinutes >= hm(15, 30); // ticks can be ~20 min apart (Vercel Hobby schedule jitter), so start exits early enough for two tries
   const flatten = (await kvGet<boolean>("flattenAll")) === true;
   if (flatten) await kvSet("flattenAll", false);
   for (const t of open) {

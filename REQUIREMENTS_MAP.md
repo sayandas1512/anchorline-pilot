@@ -9,7 +9,7 @@ Legend: ✅ built and verified live · 🟡 built, not yet proven live · 🔴 g
 |---|---|---|---|
 | 1 | Autonomous paper trading on Alpaca, 14–18 Dec, $100k | Heartbeat calls `/api/tick`; engine runs inbox → safety → reconcile → exits → scan → report | ✅ trading live (1 trade: UNH) |
 | 2 | Every position comes from a specific news event | Alpaca news + SEC 8-K filings → Gemini analyst → risk gate; each trade stores headline, link, source, event type | ✅ |
-| 3 | Sold within 3 trading days | `exit_by_date` = entry + 2 sessions, sold from 15:40 ET; capped at 18 Dec | 🟡 **bug fixed today** (c877a4a): date columns came back as Date objects, so the holding-limit exit never fired. First real test: UNH exit on Thu 17 Dec |
+| 3 | Sold within 3 trading days | `exit_by_date` = entry + 2 sessions, sold from 15:30 ET; capped at 18 Dec | 🟡 **bug fixed today** (c877a4a): date columns came back as Date objects, so the holding-limit exit never fired. First real test: UNH exit on Thu 17 Dec |
 | 4 | No stock above 10% of portfolio | Entry 8%, trim when a position grows past 97% of the cap | ✅ |
 | 5 | Never run out of cash | Cash-only account (multiplier 1, no shorting), 15% cash reserve, limit orders | ✅ |
 | 6 | ≥ 20 completed trades | Pace-aware confidence bar | 🔴 **at risk**, see §3 |
@@ -33,8 +33,8 @@ Legend: ✅ built and verified live · 🟡 built, not yet proven live · 🔴 g
 | Database | Neon Postgres (us-east-1), 12 tables, advisory lock against overlapping ticks | ✅ |
 | LLM | Gemini `gemini-3.5-flash`, JSON-schema output, every call's cost logged | ✅ |
 | Broker | Alpaca **paper** only (URL hard-coded) | ✅ |
-| Email | Google Apps Script web app on sayandas1512@gmail.com (no password); reads only mail to `sayandas1512+anchorline@gmail.com` | 🔴 not deployed yet |
-| Heartbeat | GitHub Actions (every 10 min + market session) + daily Vercel crons | 🔴 **unreliable**: GitHub ran the 10-minute schedule only **once** in 15 hours (new repos are throttled). Trading so far depended on one manual run |
+| Email | Google Apps Script web app using the Gmail API with **only** view + send permissions (no compose, no delete); reads only mail delivered to the `+anchorline` address | ✅ live, tested (ping, list, send) |
+| Heartbeat | **Vercel Schedules**: two offset 15-minute schedules, 12:00–21:59 UTC on weekdays (Hobby adds up to 15 min jitter, so about one tick every 7–8 min); GitHub Actions kept as a backup; an advisory lock prevents overlapping ticks | ✅ live, invoked and verified |
 
 ## 3. The two risks that can fail the brief
 

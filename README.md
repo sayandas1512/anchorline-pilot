@@ -38,7 +38,7 @@ Schedulers ──► POST /api/tick (Bearer CRON_SECRET) ──► Postgres advi
 | Rule | Where |
 |---|---|
 | Every position opened because of a specific news event | `trades.news_id` is NOT NULL; analyst may only pick from stored news items (`analyst.ts`), the gate needs a link (`risk.ts`) |
-| Sold within three trading days | `exit_by_date` = entry day + 2 sessions; planned sell at 15:40 ET that day (`engine.ts › manageExits`); GTC stop order as a backstop |
+| Sold within three trading days | `exit_by_date` = entry day + 2 sessions; planned sell from 15:30 ET that day (`engine.ts › manageExits`); GTC stop order as a backstop |
 | No stock above 10% of the portfolio | buys sized at 8% (`sizeOrder`), sold if a holding drifts near the cap |
 | Never run out of cash | broker set to cash-only and no shorting; buys use cash only and keep 15% aside (`sizeOrder`) |
 | ≥ 20 completed trades, but no trade without a good reason | up to 6 new trades a day; the bar drops slightly when behind pace but never below 0.55 (`pacedBar`) |
