@@ -1,6 +1,10 @@
 // Thin Postgres access over Neon's serverless driver.
-import { Pool, neon } from "@neondatabase/serverless";
+import { Pool, neon, types } from "@neondatabase/serverless";
 import { env } from "./config";
+
+// Return Postgres DATE columns as plain "YYYY-MM-DD" strings. By default they become JS Date objects at
+// local midnight, which breaks string comparisons such as `today > exit_by_date` and shifts days by time zone.
+types.setTypeParser(1082, (v: string) => v);
 
 let _sql: ReturnType<typeof neon> | null = null;
 function client() {
