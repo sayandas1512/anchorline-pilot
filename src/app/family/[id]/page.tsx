@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { cls, EquityChart, pct, Stat, usd, When } from "@/components/ui";
 import { PILOT_CAPITAL } from "@/lib/config";
 import { equityCurve, families, overview, trades } from "@/lib/data";
+import { Topo } from "@/components/Art";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,15 @@ export default async function Family({ params }: { params: Promise<{ id: string 
   const recent = ts.filter((t) => t.status !== "pending").slice(0, 10);
   return (
     <>
-      <h1>{fam.name}: your share of the pilot</h1>
-      <p className="sub">
-        For {fam.contact}. Your family holds {(share * 100).toFixed(1)}% of the $100,000 pilot portfolio. This page shows only
-        your family&apos;s share; other families&apos; details are not shown.
-      </p>
+      <header className="pagehead">
+        <Topo />
+        <span className="eyebrow">Client family</span>
+        <h1>{fam.name}: your share of the pilot</h1>
+        <p className="sub">
+          For {fam.contact}. Your family holds {(share * 100).toFixed(1)}% of the $100,000 pilot portfolio. This page shows only
+          your family&apos;s share; other families&apos; details are not shown.
+        </p>
+      </header>
       <div className="grid g4">
         <Stat k="Your share at the start" v={usd(start)} d={`${(share * 100).toFixed(1)}% of the portfolio`} />
         <Stat k="Your share today" v={usd(value)} tone={cls(value - start)} d={`${pct(o.pnlPct)} · ${value >= start ? "gain" : "loss"} of ${usd(Math.abs(value - start))}`} />

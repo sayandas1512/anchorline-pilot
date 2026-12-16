@@ -1,6 +1,7 @@
 import { cls, EquityChart, pct, Stat, usd } from "@/components/ui";
 import { alpaca } from "@/lib/alpaca";
 import { equityCurve, overview } from "@/lib/data";
+import { Topo } from "@/components/Art";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,12 @@ export default async function Owner() {
   const biggest = [...o.positions].sort((a, b) => b.weightPct - a.weightPct)[0];
   return (
     <>
-      <h1>Owner summary</h1>
-      <p className="sub">How the $100,000 pilot portfolio is doing overall.</p>
+      <header className="pagehead">
+        <Topo />
+        <span className="eyebrow">Owner · Mr Anand</span>
+        <h1>Owner summary</h1>
+        <p className="sub">How the $100,000 pilot portfolio is doing overall.</p>
+      </header>
       <div className="grid g4">
         <Stat k="Portfolio value" v={usd(o.equity)} tone={cls(o.pnl)} d={`${o.pnl >= 0 ? "up" : "down"} ${usd(Math.abs(o.pnl))} since the start`} />
         <Stat k="Return" v={pct(o.pnlPct)} tone={cls(o.pnlPct)} d={spy != null ? `S&P 500 (SPY) over the same days: ${pct(spy)}` : "S&P 500 comparison loading"} />

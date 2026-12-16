@@ -1,81 +1,103 @@
-import { cls, pct, usd, When } from "@/components/ui";
+import { Fragment } from "react";
+import { Ring, Signal, Topo } from "@/components/Art";
+import { Count } from "@/components/Motion";
+import { cls, When } from "@/components/ui";
 import { overview } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-function Orb() {
-  // Abstract "glass object" with chart overlays, drawn in CSS/SVG (no image downloads).
+const STEPS = [
+  { t: "Read the news", d: "Every few minutes in US market hours: company press releases, SEC 8-K filings and market news, with every link kept." },
+  { t: "Judge the event", d: "An AI analyst asks whether a specific, fresh event should move the stock in one to three days. Learned trust in the source weighs in." },
+  { t: "Trade within the rules", d: "Only above the bar: no stock over 10%, at least 15% in cash, no margin or shorting, and every position sold within three trading days." },
+  { t: "Learn and report", d: "Each closed trade updates how far its source is trusted. Karthik gets an email before every US open, quiet days included." },
+];
+
+const VIEWS = [
+  { href: "/karthik", who: "Karthik · investment head", t: "The full picture", d: "Every trade with its reason and news link, rejected ideas, source trust, rule changes from email, and the daily running cost." },
+  { href: "/family/07", who: "Client family", t: "Your family's share", d: "One family's value, gain or loss, and what the fund did, in plain words." },
+  { href: "/owner", who: "Mr Anand · owner", t: "Overall summary", d: "How the portfolio is doing against the S&P 500, in four numbers and one chart." },
+  { href: "/audit", who: "Committee", t: "Rule checks", d: "Live pass/fail proof of every rule: position size, cash, holding period, reasons and links." },
+];
+
+const RULES = [
+  "Every trade starts from a specific news event",
+  "No stock above 10% of the portfolio",
+  "At least 15% always kept in cash",
+  "Sold within three trading days",
+  "A written reason and a link for every trade",
+  "Rule changes taken from Karthik's email",
+  "A report before every US open",
+];
+
+function Words({ text, delay = 0 }: { text: string; delay?: number }) {
   return (
-    <div className="orb" aria-hidden>
-      <div className="blob" />
-      <div className="ring" />
-      <div className="ring r2" />
-      <svg viewBox="0 0 500 400" fill="none" stroke="white" strokeWidth="0.8">
-        <path d="M60 260 L110 240 L150 252 L200 205 L245 214 L290 160 L330 175 L380 120 L430 132" strokeOpacity=".75" />
-        {[110, 200, 290, 380].map((x, i) => (
-          <g key={x} strokeOpacity=".7">
-            <line x1={x} x2={x} y1={150 + i * 8} y2={300 - i * 20} />
-            <rect x={x - 6} y={190 - i * 12} width="12" height={28 + i * 6} />
-            <text x={x + 10} y={186 - i * 12} fill="white" stroke="none" fontSize="9" opacity=".8">{["8-K", "PR", "NEWS", "T+2"][i]}</text>
-          </g>
-        ))}
-        <circle cx="380" cy="120" r="4" fill="white" />
-      </svg>
-    </div>
+    <>
+      {text.split(" ").map((w, i) => (
+        <Fragment key={i}>
+          <span className="w">
+            <span style={{ animationDelay: `${delay + i * 90}ms` }}>{w}</span>
+          </span>{" "}
+        </Fragment>
+      ))}
+    </>
   );
 }
-
-const STEPS = [
-  { n: "01", t: "Read", d: "Every few minutes in US market hours: company press releases, SEC 8-K filings and market news, with links kept." },
-  { n: "02", t: "Judge", d: "An AI analyst asks whether a specific, fresh event should move the stock in 1–3 days. Trust in the source and event type weighs in." },
-  { n: "03", t: "Trade safely", d: "Only above the bar: no stock over 10%, at least 15% cash, no margin or shorting, sold within three trading days." },
-  { n: "04", t: "Learn & report", d: "Closed trades update how far each source is trusted. Karthik gets an email before every US open, quiet days included." },
-];
 
 export default async function Home() {
   const o = await overview();
   const stale = !o.lastTick || Date.now() - new Date(o.lastTick).getTime() > 75 * 60_000;
   return (
     <>
-      <section className="hero">
-        <Orb />
+      <section className="hero bleed on-dark">
+        <Topo />
+        <Signal />
         <div>
           <span className={`tag ${stale ? "stale" : ""}`}>
             <i /> {stale ? "Waiting for the next scheduled run" : "System running on its own"}
           </span>
-          <h1>Autonomous News-Driven Pilot.</h1>
+          <h1>
+            <Words text="News in. Careful trades out." delay={150} />
+          </h1>
           <p className="lead">
-            Reads the news, makes careful and explainable paper trades in US stocks, follows Karthik&apos;s rule changes by email,
-            and learns which sources to trust. Pilot window {o.pilotStart} to {o.pilotEnd}.
+            An autonomous pilot that reads the news, makes explainable paper trades in US stocks, follows Karthik&apos;s rule
+            changes by email, and learns which sources to trust. Pilot window {o.pilotStart} to {o.pilotEnd}.
           </p>
           <div className="ctas">
-            <a className="btn white" href="/karthik">
-              See every trade <span className="dot" aria-hidden>›</span>
+            <a className="btn solid" href="/karthik">
+              See every trade <span className="dot" aria-hidden>→</span>
             </a>
-            <a className="btn glass" href="#how">
+            <a className="btn" href="#how">
               How it works
             </a>
           </div>
         </div>
-        <div className="glassrow">
-          <div>
+        <div className="hero-stats">
+          <div style={{ animationDelay: "1.1s" }}>
             <div className="k">Portfolio</div>
-            <div className={`v ${cls(o.pnl)}`}>{usd(o.equity)}</div>
-            <div className="d">{pct(o.pnlPct)} since the $100,000 start</div>
+            <div className={`v ${cls(o.pnl)}`}>
+              <Count value={o.equity} kind="usd" />
+            </div>
+            <div className="d">
+              {o.pnlPct >= 0 ? "+" : ""}
+              {o.pnlPct.toFixed(2)}% since the $100,000 start
+            </div>
           </div>
-          <div>
+          <div style={{ animationDelay: "1.2s" }}>
             <div className="k">Completed trades</div>
             <div className="v">
-              {o.completed} <span style={{ opacity: 0.6, fontSize: 18 }}>/ {o.target}</span>
+              <Count value={o.completed} /> <span className="of">/ {o.target}</span>
             </div>
             <div className="d">{o.open} open now</div>
           </div>
-          <div>
+          <div style={{ animationDelay: "1.3s" }}>
             <div className="k">Cash kept aside</div>
-            <div className="v">{o.cashPct.toFixed(0)}%</div>
+            <div className="v">
+              <Count value={o.cashPct} kind="pct" />
+            </div>
             <div className="d">never below {o.rules.rules.minCashPct}%</div>
           </div>
-          <div>
+          <div style={{ animationDelay: "1.4s" }}>
             <div className="k">Rules in force</div>
             <div className="v">v{o.rules.version}</div>
             <div className="d">
@@ -85,49 +107,126 @@ export default async function Home() {
         </div>
       </section>
 
-      <div className="section-head">
-        <h2>Three views, one portfolio.</h2>
-        <p>Each person at Anchorline sees what they need, from every reason and cost to a single family&apos;s share.</p>
-      </div>
-      <section className="grid g4 views" style={{ marginTop: 0 }}>
-        <a className="card" href="/karthik">
-          <span className="eyebrow">Karthik · investment head</span>
-          <h3>The full picture</h3>
-          <p className="small">Every trade with its reason and news link, rejected ideas, source trust, rule changes from email, and the daily running cost.</p>
-          <span className="go">Open</span>
-        </a>
-        <a className="card" href="/family/07">
-          <span className="eyebrow">Client family</span>
-          <h3>Your family&apos;s share</h3>
-          <p className="small">One family&apos;s value, gain or loss, and what the fund did, in plain words.</p>
-          <span className="go">Open</span>
-        </a>
-        <a className="card" href="/owner">
-          <span className="eyebrow">Mr Anand · owner</span>
-          <h3>Overall summary</h3>
-          <p className="small">How the portfolio is doing against the S&amp;P 500, in four numbers and one chart.</p>
-          <span className="go">Open</span>
-        </a>
-        <a className="card" href="/audit">
-          <span className="eyebrow">Committee</span>
-          <h3>Rule checks</h3>
-          <p className="small">Live pass/fail proof of every rule: position size, cash, holding period, reasons and links.</p>
-          <span className="go">Open</span>
-        </a>
+      <section className="ticker" aria-label="The fund's standing rules">
+        <div className="track">
+          {[...RULES, ...RULES].map((r, i) => (
+            <span key={i} aria-hidden={i >= RULES.length}>
+              {r}
+            </span>
+          ))}
+        </div>
       </section>
 
-      <div className="section-head" id="how">
-        <h2>How a trade happens.</h2>
-        <p>A trade without a good reason is worse than no trade, so most news is read and then left alone, with the reason recorded.</p>
-      </div>
-      <section className="steps" style={{ marginTop: 0 }}>
-        {STEPS.map((s) => (
-          <div className="card" key={s.n}>
-            <div className="n">{s.n}</div>
-            <h3>{s.t}</h3>
-            <p className="small">{s.d}</p>
+      <section className="intro">
+        <div data-rv>
+          <span className="eyebrow">What the pilot does</span>
+          <h2>It reads every filing and headline, and trades only when a specific event gives it a reason.</h2>
+        </div>
+        <div data-rv data-rv-delay="150">
+          <p>
+            Anchorline Capital manages money for 14 families. This pilot runs a <b>$100,000 paper account</b> for one week and
+            decides for itself, from the news, what to buy and when to sell, writing down <b>why, with a link</b>, every time.
+          </p>
+          <p>Most news is read and then left alone, with the reason recorded. A trade without a good reason is worse than no trade.</p>
+          <a className="btn white" href="/audit" style={{ marginTop: 14 }}>
+            See the rule checks <span className="dot" aria-hidden>→</span>
+          </a>
+        </div>
+      </section>
+
+      <section className="figure-band bleed on-dark" aria-label="Limits the system enforces">
+        <Topo />
+        <div className="fig" data-rv>
+          <Ring />
+          <span className="eyebrow">Per stock, at most</span>
+          <div className="num">{o.rules.rules.maxPositionPct}%</div>
+          <span className="cap">of the portfolio in any one company</span>
+        </div>
+        <div className="fig" data-rv data-rv-delay="150">
+          <Ring />
+          <span className="eyebrow">Held for at most</span>
+          <div className="num">{o.rules.rules.maxHoldDays}</div>
+          <span className="cap">trading days, then sold</span>
+        </div>
+        <div className="fig" data-rv data-rv-delay="300">
+          <Ring />
+          <span className="eyebrow">Cash, at least</span>
+          <div className="num">{o.rules.rules.minCashPct}%</div>
+          <span className="cap">so the account never runs out</span>
+        </div>
+      </section>
+
+      <section className="panel" id="how">
+        <div className="panel-head">
+          <div data-rv>
+            <span className="eyebrow">The process</span>
+            <h2>How a trade happens</h2>
           </div>
-        ))}
+          <p data-rv data-rv-delay="120">
+            Four steps, every few minutes, on a schedule. Nobody has to press a button.
+          </p>
+        </div>
+        <ol className="numlist">
+          {STEPS.map((s, i) => (
+            <li key={s.t} data-rv data-rv-delay={String(i * 90)}>
+              <div className="row">
+                <span className="n">0{i + 1}.</span>
+                <div>
+                  <h3>{s.t}</h3>
+                  <p>{s.d}</p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div data-rv>
+            <span className="eyebrow">Dashboards</span>
+            <h2>Four views, one portfolio</h2>
+          </div>
+          <p data-rv data-rv-delay="120">
+            Each person at Anchorline sees what they need, from every reason and cost to a single family&apos;s share.
+          </p>
+        </div>
+        <ul className="numlist">
+          {VIEWS.map((v, i) => (
+            <li key={v.href} data-rv data-rv-delay={String(i * 90)}>
+              <a className="row" href={v.href}>
+                <span className="n">0{i + 1}.</span>
+                <div>
+                  <span className="who">{v.who}</span>
+                  <h3>{v.t}</h3>
+                  <p>{v.d}</p>
+                </div>
+                <span className="arrow" aria-hidden>
+                  →
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="closing">
+        <div data-rv>
+          <h2>Have a question about a trade?</h2>
+          <a className="btn" href="/karthik">
+            Open the trade log <span className="dot" aria-hidden>→</span>
+          </a>
+        </div>
+        <div className="meta" data-rv data-rv-delay="150">
+          <div>
+            <span className="eyebrow">Ask the pilot</span>
+            <span>Use the assistant in the corner. It answers from the live records.</span>
+          </div>
+          <div>
+            <span className="eyebrow">Rule changes</span>
+            <span>Taken from the investment head&apos;s email, applied within minutes.</span>
+          </div>
+        </div>
       </section>
     </>
   );

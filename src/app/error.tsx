@@ -2,7 +2,7 @@
 
 export default function Error({ reset }: { error: Error; reset: () => void }) {
   return (
-    <section className="card" style={{ marginTop: 40, maxWidth: 680 }}>
+    <section className="card" style={{ marginTop: 72, maxWidth: 680 }}>
       <span className="eyebrow">Temporarily unavailable</span>
       <h1 style={{ marginTop: 12 }}>The live data didn&apos;t load this time.</h1>
       <p className="sub">

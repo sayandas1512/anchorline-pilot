@@ -1,6 +1,6 @@
 export default function NotFound() {
   return (
-    <section className="card" style={{ marginTop: 40, maxWidth: 640 }}>
+    <section className="card" style={{ marginTop: 72, maxWidth: 640 }}>
       <span className="eyebrow">404</span>
       <h1 style={{ marginTop: 12 }}>This page doesn&apos;t exist.</h1>
       <p className="sub">

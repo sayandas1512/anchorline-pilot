@@ -1,6 +1,7 @@
 import { overview, trades } from "@/lib/data";
 import { q } from "@/lib/db";
 import { When } from "@/components/ui";
+import { Topo } from "@/components/Art";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,12 @@ export default async function Audit() {
   ];
   return (
     <>
-      <h1>Rule checks</h1>
-      <p className="sub">Live checks of the committee&apos;s conditions, computed from the broker account and the trade log.</p>
+      <header className="pagehead">
+        <Topo />
+        <span className="eyebrow">Committee</span>
+        <h1>Rule checks</h1>
+        <p className="sub">Live checks of the committee&apos;s conditions, computed from the broker account and the trade log.</p>
+      </header>
       <section className="card">
         <table>
           <thead><tr><th>Rule</th><th>Status</th><th>Detail</th></tr></thead>

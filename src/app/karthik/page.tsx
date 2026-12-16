@@ -1,6 +1,7 @@
 import { cls, EquityChart, pct, Stat, StatusChip, usd, When } from "@/components/ui";
 import { allTrust, dailyCosts, emailLog, equityCurve, learningEvents, overview, recentDecisions, rulesHistory, trades } from "@/lib/data";
 import { describeRules } from "@/lib/rules";
+import { Topo } from "@/components/Art";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,12 @@ export default async function Karthik() {
   const costTotal = costs.reduce((s, c) => s + Number(c.usd), 0);
   return (
     <>
-      <h1>Investment head: the full picture</h1>
-      <p className="sub">Every trade with its reason and the news it came from, what was rejected and why, what the system learned, and what it costs to run.</p>
+      <header className="pagehead">
+        <Topo />
+        <span className="eyebrow">Investment head · Karthik</span>
+        <h1>Investment head: the full picture</h1>
+        <p className="sub">Every trade with its reason and the news it came from, what was rejected and why, what the system learned, and what it costs to run.</p>
+      </header>
       <div className="grid g4">
         <Stat k="Portfolio" v={usd(o.equity)} d={`${pct(o.pnlPct)} total · today ${pct(((o.equity - o.lastEquity) / o.lastEquity) * 100)}`} tone={cls(o.pnl)} />
         <Stat k="Completed trades" v={`${o.completed} / ${o.target}`} d={`win rate ${o.winRate.toFixed(0)}% · realised ${usd(o.realized)}`} />

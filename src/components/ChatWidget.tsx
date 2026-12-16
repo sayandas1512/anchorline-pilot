@@ -51,7 +51,7 @@ export function ChatWidget() {
       <button className="chat-fab" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="chat-panel">
         {open ? "Close" : "Ask the pilot"}
         <span className="arrow" aria-hidden>
-          {open ? "×" : "›"}
+          {open ? "×" : "→"}
         </span>
       </button>
       {open ? (
@@ -100,7 +100,7 @@ export function ChatWidget() {
               aria-label="Your question"
             />
             <button type="submit" disabled={busy || !input.trim()} aria-label="Send">
-              ›
+              →
             </button>
           </form>
         </div>
