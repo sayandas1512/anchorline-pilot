@@ -137,21 +137,27 @@ export default async function Home() {
       <section className="figure-band bleed on-dark" aria-label="Limits the system enforces">
         <Topo />
         <div className="fig" data-rv>
-          <Ring />
           <span className="eyebrow">Per stock, at most</span>
-          <div className="num">{o.rules.rules.maxPositionPct}%</div>
+          <div className="numwrap">
+            <Ring />
+            <div className="num">{o.rules.rules.maxPositionPct}%</div>
+          </div>
           <span className="cap">of the portfolio in any one company</span>
         </div>
         <div className="fig" data-rv data-rv-delay="150">
-          <Ring />
           <span className="eyebrow">Held for at most</span>
-          <div className="num">{o.rules.rules.maxHoldDays}</div>
+          <div className="numwrap">
+            <Ring />
+            <div className="num">{o.rules.rules.maxHoldDays}</div>
+          </div>
           <span className="cap">trading days, then sold</span>
         </div>
         <div className="fig" data-rv data-rv-delay="300">
-          <Ring />
           <span className="eyebrow">Cash, at least</span>
-          <div className="num">{o.rules.rules.minCashPct}%</div>
+          <div className="numwrap">
+            <Ring />
+            <div className="num">{o.rules.rules.minCashPct}%</div>
+          </div>
           <span className="cap">so the account never runs out</span>
         </div>
       </section>

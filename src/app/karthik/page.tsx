@@ -117,20 +117,22 @@ export default async function Karthik() {
           {trust.length === 0 ? (
             <p className="small">Starting beliefs: SEC filings and company press releases 0.60, Benzinga newsroom 0.50. They move after every closed trade.</p>
           ) : (
-            <table>
-              <thead><tr><th>Source / event type</th><th>Trust</th><th>Trades</th><th>W/L</th><th>Avg</th></tr></thead>
-              <tbody>
-                {trust.map((t) => (
-                  <tr key={t.kind + t.key}>
-                    <td>{t.key}<div className="small">{t.kind}</div></td>
-                    <td><div className="bar" style={{ width: 80 }}><div style={{ width: `${t.score * 100}%` }} /></div>{t.score.toFixed(2)}</td>
-                    <td>{t.trades}</td>
-                    <td>{t.wins}/{t.losses}</td>
-                    <td className={cls(t.avgRet)}>{pct(t.avgRet)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="scroll">
+              <table>
+                <thead><tr><th>Source / event type</th><th>Trust</th><th>Trades</th><th>W/L</th><th>Avg</th></tr></thead>
+                <tbody>
+                  {trust.map((t) => (
+                    <tr key={t.kind + t.key}>
+                      <td>{t.key}<div className="small">{t.kind}</div></td>
+                      <td><div className="bar" style={{ width: 80 }}><div style={{ width: `${t.score * 100}%` }} /></div>{t.score.toFixed(2)}</td>
+                      <td>{t.trades}</td>
+                      <td>{t.wins}/{t.losses}</td>
+                      <td className={cls(t.avgRet)}>{pct(t.avgRet)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {lessons.length ? (
             <>
@@ -144,20 +146,22 @@ export default async function Karthik() {
 
         <section className="card">
           <h2>Cost of running the system, per day</h2>
-          <table>
-            <thead><tr><th>Day (New York)</th><th>AI calls</th><th>Tokens</th><th>AI cost</th><th>Other</th></tr></thead>
-            <tbody>
-              {costs.length === 0 ? (
-                <tr><td colSpan={5} className="small">No AI calls yet.</td></tr>
-              ) : (
-                costs.map((c) => (
-                  <tr key={c.day}>
-                    <td>{c.day}</td><td>{c.calls}</td><td>{Number(c.tokens).toLocaleString()}</td><td>${Number(c.usd).toFixed(3)}</td><td className="small">$0</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Day (New York)</th><th>AI calls</th><th>Tokens</th><th>AI cost</th><th>Other</th></tr></thead>
+              <tbody>
+                {costs.length === 0 ? (
+                  <tr><td colSpan={5} className="small">No AI calls yet.</td></tr>
+                ) : (
+                  costs.map((c) => (
+                    <tr key={c.day}>
+                      <td>{c.day}</td><td>{c.calls}</td><td>{Number(c.tokens).toLocaleString()}</td><td>${Number(c.usd).toFixed(3)}</td><td className="small">$0</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
           <p className="small">AI cost is priced at Gemini paid-tier list rates. Vercel (Hobby), Neon (free), GitHub Actions, Alpaca paper and the news feeds cost nothing.</p>
         </section>
       </div>
@@ -196,20 +200,22 @@ export default async function Karthik() {
 
       <section className="card">
         <h2>Email log</h2>
-        <table>
-          <thead><tr><th>When</th><th>Direction</th><th>From / to</th><th>Subject</th><th>What the system did</th></tr></thead>
-          <tbody>
-            {mails.map((m) => (
-              <tr key={m.id}>
-                <td><When at={m.received_at} /></td>
-                <td>{m.direction === "in" ? "received" : "sent"}</td>
-                <td className="small">{m.direction === "in" ? m.from_addr : m.to_addr}</td>
-                <td>{m.subject}</td>
-                <td className="small">{m.classification} {m.action_taken ? `· ${m.action_taken}` : ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>When</th><th>Direction</th><th>From / to</th><th>Subject</th><th>What the system did</th></tr></thead>
+            <tbody>
+              {mails.map((m) => (
+                <tr key={m.id}>
+                  <td><When at={m.received_at} /></td>
+                  <td>{m.direction === "in" ? "received" : "sent"}</td>
+                  <td className="small">{m.direction === "in" ? m.from_addr : m.to_addr}</td>
+                  <td>{m.subject}</td>
+                  <td className="small">{m.classification} {m.action_taken ? `· ${m.action_taken}` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </>
   );

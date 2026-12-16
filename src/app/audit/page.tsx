@@ -30,18 +30,20 @@ export default async function Audit() {
         <p className="sub">Live checks of the committee&apos;s conditions, computed from the broker account and the trade log.</p>
       </header>
       <section className="card">
-        <table>
-          <thead><tr><th>Rule</th><th>Status</th><th>Detail</th></tr></thead>
-          <tbody>
-            {checks.map((c) => (
-              <tr key={c.name}>
-                <td>{c.name}</td>
-                <td><span className={`chip ${c.ok ? "ok" : "warn"}`}>{c.ok ? "pass" : "watch"}</span></td>
-                <td className="small">{c.detail}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Rule</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody>
+              {checks.map((c) => (
+                <tr key={c.name}>
+                  <td>{c.name}</td>
+                  <td><span className={`chip ${c.ok ? "ok" : "warn"}`}>{c.ok ? "pass" : "watch"}</span></td>
+                  <td className="small">{c.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <section className="card">
         <h2>Reports sent</h2>
