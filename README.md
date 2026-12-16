@@ -78,3 +78,11 @@ Schedulers ──► POST /api/tick (Bearer CRON_SECRET) ──► Postgres advi
 
 Gemini tokens are logged on every call and priced at paid-tier list rates (`GEMINI_PRICE_IN/OUT`); on the free tier the
 actual bill is $0. Vercel Hobby, Neon free, GitHub Actions (public repo), Alpaca paper and the news feeds cost nothing.
+
+## Ask the pilot (dashboard assistant)
+
+Every page has an "Ask the pilot" button. It answers questions from the live records (trades, reasons and news links, rules and their history, costs, emails, source trust) using Gemini with minimal thinking for speed. It is read-only: it can't trade, change rules or send email, it refuses requests for keys, and its output is filtered for anything that looks like a key or a private address. It is rate-limited per visitor, globally per minute, and per day to cap cost (`src/lib/chat.ts`, `src/app/api/chat/route.ts`).
+
+## QA scenarios covered
+
+Rule-change emails from Karthik (position cap, cash floor, holding period, sector bans, price floor, pause/resume, close everything, report on request, questions), refusals (keys, live money, margin, all-in, prompt injection), forged and unauthorised senders, quoted replies, a failing email not blocking the inbox, existing positions following new rules, DB network blips, unknown pages, and malformed chat input. Unit tests: `npm test`.
