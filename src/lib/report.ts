@@ -5,9 +5,11 @@ import { kvGet, kvSet, q } from "./db";
 import type { TradeRow } from "./engine";
 import { esc, sendMail } from "./mail";
 import { describeRules } from "./rules";
+import { allTrust, prior, score } from "./trust";
 import { fmtNY, nyDate } from "./time";
 
 const usd = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, s.lastIndexOf(" ", n)).replace(/[.,;:]$/, "") + "…");
 const pct = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
 
 export async function buildReport(kind: "daily" | "final" | "on-request") {
@@ -33,6 +35,8 @@ export async function buildReport(kind: "daily" | "final" | "on-request") {
     "select from_addr, subject, classification, action_taken from emails where direction='in' and received_at > $1 order by id",
     [since],
   );
+  const trust = await allTrust();
+  const newLessons = await q<{ text: string }>("select text from learning_events where created_at > $1 order by id", [since]);
   const costs = await dailyCosts();
   const costTotal = costs.reduce((s, c) => s + Number(c.usd), 0);
   const costLast = costs[0] ? Number(costs[0].usd) : 0;
@@ -50,7 +54,7 @@ export async function buildReport(kind: "daily" | "final" | "on-request") {
   const h = (s: string) => html.push(`<h3 style="margin:18px 0 6px;font-size:15px">${esc(s)}</h3>`);
   const p = (s: string, raw = false) => html.push(`<p style="margin:4px 0">${raw ? s : esc(s)}</p>`);
 
-  const head = `Portfolio ${usd(o.equity)} (${pct(o.pnlPct)} since the $100,000 start; realised ${usd(o.realized)}). Cash ${o.cashPct.toFixed(0)}%. Completed trades ${o.completed} of ${o.target} needed; ${o.open} open. Win rate ${o.winRate.toFixed(0)}%.`;
+  const head = `Portfolio ${usd(o.equity)} (${pct(o.pnlPct)} since the $100,000 start; realised ${usd(o.realized)}). Cash ${o.cashPct.toFixed(0)}%. Completed trades ${o.completed} of ${o.target} needed; ${o.open} open. ${o.completed ? `Win rate ${o.winRate.toFixed(0)}%.` : "Win rate: n/a until the first trade closes."}`;
   text.push(head, "");
   p(head);
 
@@ -94,7 +98,7 @@ export async function buildReport(kind: "daily" | "final" | "on-request") {
   }
 
   if (quiet) {
-    const why = `No trades. The system read ${read} news items and filings; ${n("rejected")} candidates were rejected${n("watch") ? ` and ${n("watch")} were noted for when the market is open` : ""}. A trade without a good reason is worse than no trade.${rejectedSample.length ? " Closest calls: " + rejectedSample.map((r) => `${r.symbol}: ${r.reason.slice(0, 140)}`).join(" | ") : ""}`;
+    const why = `No trades. The system read ${read} news items and filings; ${n("rejected")} candidates were rejected${n("watch") ? ` and ${n("watch")} were noted for when the market is open` : ""}. A trade without a good reason is worse than no trade.${rejectedSample.length ? " Closest calls: " + rejectedSample.map((r) => `${r.symbol}: ${clip(r.reason.replace(/^analyst:\s*/, ""), 160)}`).join(" | ") : ""}`;
     h("Quiet day: why");
     p(why);
     text.push("", "QUIET DAY", why);
@@ -102,6 +106,38 @@ export async function buildReport(kind: "daily" | "final" | "on-request") {
     const line = `Read ${read} news items and filings; ${n("traded")} traded, ${n("rejected")} rejected.`;
     p(line);
     text.push("", line);
+  }
+
+  // Learning: how far each news source is trusted, and what moved since the last report.
+  h("Which sources the system trusts");
+  text.push("", "SOURCE TRUST (learned from closed trades)");
+  const fmtT = (key: string, sc: number, extra: string) => `${key}: ${sc.toFixed(2)}${extra}`;
+  const learnedSources = trust.filter((t) => t.kind === "source" && t.trades > 0).sort((a, b) => b.score - a.score);
+  const openSources = [...new Set(openT.map((t) => t.source).filter(Boolean))];
+  const trustLines: string[] = [];
+  if (learnedSources.length) {
+    for (const t of learnedSources.slice(0, 8))
+      trustLines.push(fmtT(t.key, t.score, ` (${t.trades} closed, ${t.wins} won / ${t.losses} lost, avg ${pct(t.avgRet)})`));
+  } else {
+    trustLines.push(
+      "No trade has closed yet, so trust is still at the starting beliefs: SEC filings and company press releases 0.60, other outlets 0.50. Each closed trade moves its source up or down, and the score scales the analyst's confidence (0.6x for a distrusted source up to 1.4x for a trusted one).",
+    );
+  }
+  for (const s of openSources.filter((s) => !learnedSources.some((t) => t.key === s))) {
+    const [a, b] = prior("source", s);
+    trustLines.push(fmtT(s, score(a, b), " (starting belief; first result comes when its open trade closes)"));
+  }
+  for (const l of trustLines) {
+    p(l);
+    text.push(`- ${l}`);
+  }
+  if (newLessons.length) {
+    p("What changed since the last report:");
+    text.push("Changed since the last report:");
+    for (const l of newLessons.slice(0, 10)) {
+      p(l.text);
+      text.push(`  ${l.text}`);
+    }
   }
 
   h("Changes to the pilot's conditions and emails");

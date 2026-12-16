@@ -41,7 +41,7 @@ export default async function Owner() {
       <div className="grid g4">
         <Stat k="Portfolio value" v={usd(o.equity)} tone={cls(o.pnl)} d={`${o.pnl >= 0 ? "up" : "down"} ${usd(Math.abs(o.pnl))} since the start`} />
         <Stat k="Return" v={pct(o.pnlPct)} tone={cls(o.pnlPct)} d={spy != null ? `S&P 500 (SPY) over the same days: ${pct(spy)}` : "S&P 500 comparison loading"} />
-        <Stat k="Trades completed" v={`${o.completed}`} d={`${o.target} needed for the committee · ${o.winRate.toFixed(0)}% profitable`} />
+        <Stat k="Trades completed" v={`${o.completed}`} d={`${o.target} needed for the committee · ${o.completed ? `${o.winRate.toFixed(0)}% profitable` : "none closed yet"}`} />
         <Stat k="Largest single holding" v={biggest ? `${biggest.weightPct.toFixed(1)}%` : "none"} d={biggest ? `${biggest.symbol} · limit ${o.rules.rules.maxPositionPct}% per stock` : `limit ${o.rules.rules.maxPositionPct}% per stock`} />
       </div>
       <section className="card">

@@ -90,7 +90,7 @@ async function dataBlock(): Promise<string> {
       completedTrades: o.completed,
       openOrPending: o.open,
       targetCompletedTrades: o.target,
-      winRatePct: +o.winRate.toFixed(0),
+      winRatePct: o.completed ? +o.winRate.toFixed(0) : null,
       positions: o.positions.map((p) => ({ ...p, weightPct: +p.weightPct.toFixed(2), plPct: +p.plPct.toFixed(2) })),
     },
     rulesInForce: { version: o.rules.version, since: o.rules.created_at, plain: describeRules(o.rules.rules) },

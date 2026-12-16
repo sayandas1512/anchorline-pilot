@@ -28,7 +28,7 @@ export default async function Karthik() {
       </header>
       <div className="grid g4">
         <Stat k="Portfolio" v={usd(o.equity)} d={`${pct(o.pnlPct)} total · today ${pct(((o.equity - o.lastEquity) / o.lastEquity) * 100)}`} tone={cls(o.pnl)} />
-        <Stat k="Completed trades" v={`${o.completed} / ${o.target}`} d={`win rate ${o.winRate.toFixed(0)}% · realised ${usd(o.realized)}`} />
+        <Stat k="Completed trades" v={`${o.completed} / ${o.target}`} d={`${o.completed ? `win rate ${o.winRate.toFixed(0)}%` : "win rate n/a until a trade closes"} · realised ${usd(o.realized)}`} />
         <Stat k="Cash" v={`${o.cashPct.toFixed(0)}%`} d={`margin ${o.multiplier === "1" ? "off" : o.multiplier + "x"} · shorting ${o.shorting ? "on" : "off"}`} />
         <Stat k="Running cost" v={`$${costTotal.toFixed(3)}`} d="AI tokens in total; hosting, DB and data $0" />
       </div>
