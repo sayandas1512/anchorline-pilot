@@ -38,14 +38,14 @@ export function EquityChart({ points, base = 100_000 }: { points: { ts: string; 
   const color = last >= base ? "var(--up)" : "var(--down)";
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Portfolio equity over time">
-      <line x1={pad} x2={W - pad} y1={y(base)} y2={y(base)} stroke="#c9c6bd" strokeDasharray="4 4" />
-      <text x={W - pad} y={y(base) - 6} textAnchor="end" fontSize="11" fill="#7a7f88">
+      <line x1={pad} x2={W - pad} y1={y(base)} y2={y(base)} stroke="rgba(11,13,16,.28)" strokeDasharray="4 4" />
+      <text x={W - pad} y={y(base) - 6} textAnchor="end" fontSize="11" fill="#6b737a">
         $100,000 start
       </text>
-      <text x={pad} y={14} fontSize="11" fill="#7a7f88">
+      <text x={pad} y={14} fontSize="11" fill="#6b737a">
         {usd(maxY)}
       </text>
-      <text x={pad} y={H - 6} fontSize="11" fill="#7a7f88">
+      <text x={pad} y={H - 6} fontSize="11" fill="#6b737a">
         {usd(minY)}
       </text>
       <path d={d} fill="none" stroke={color} strokeWidth="2.2" />

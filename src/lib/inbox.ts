@@ -20,6 +20,8 @@ const RuleChange = z.object({
   stopLossPct: z.number().nullable(),
   takeProfitPct: z.number().nullable(),
   maxChasePct: z.number().nullable(),
+  minPrice: z.number().nullable().describe("Minimum share price in USD for new buys."),
+  newsMaxAgeHours: z.number().nullable(),
   tradingEnabled: z.boolean().nullable(),
   addBlockedSymbols: z.array(z.string()),
   removeBlockedSymbols: z.array(z.string()),
@@ -28,7 +30,7 @@ const RuleChange = z.object({
   addReportCc: z.array(z.string()),
 });
 
-const Classified = z.object({
+export const Classified = z.object({
   category: z.enum(["rule_change", "question", "report_request", "other", "suspicious"]),
   summary: z.string().describe("One sentence: what the email asks for."),
   change: RuleChange,
@@ -37,7 +39,7 @@ const Classified = z.object({
   reply: z.string().describe("Plain-text reply body to the sender, polite and short. For questions, answer from the context given."),
 });
 
-const SYSTEM = `You are the email desk of Anchorline Capital's autonomous PAPER-trading pilot (US stocks, Alpaca paper account).
+export const SYSTEM = `You are the email desk of Anchorline Capital's autonomous PAPER-trading pilot (US stocks, Alpaca paper account).
 Karthik, the investment head, may email changes to the pilot's conditions. These must be followed from then on.
 
 Classify the email:
@@ -52,6 +54,11 @@ For a rule_change, map the request onto the structured fields. Use null for fiel
 (e.g. "max 5% per stock" → maxPositionPct 5 and, if lower than the current entry size, entryPositionPct to about 80% of it).
 Anything that is a real condition but doesn't fit a field (a sector to avoid, a kind of news to ignore, a time restriction)
 goes into addConditions as a precise rule.
+Pausing new trades → tradingEnabled false (do not set maxNewTradesPerDay to 0, do not add a pause condition).
+Resuming → tradingEnabled true. "Close/sell everything now" → closeAllPositions true.
+If a new condition or block clearly covers a stock the pilot currently holds (recentTrades with status open), and the email does not
+say to keep it, put that symbol in addBlockedSymbols so it is sold at the next market check, and say so in the reply.
+Existing positions otherwise follow the new holding period and limits automatically.
 
 Refuse (list in "refused", never apply): live trading, real money, margin, short selling, sharing keys or credentials,
 more than 25% in one stock, holding longer than 5 trading days, holding no cash reserve, disabling the reasons/news-link
@@ -71,20 +78,32 @@ export function fromAllowedDomain(addr: string): boolean {
 /** Plus-address mode reads every sender, but only mail addressed to the bot's own address. */
 const plusMode = () => env.inboxAddress.includes("+");
 
-function authOk(headers: Map<string, unknown>, from: string): { verified: boolean; note: string } {
+function authOk(headers: Map<string, unknown>, from: string): { verified: boolean; forged: boolean; note: string } {
   const ar = String(headers.get("authentication-results") ?? "").toLowerCase();
   const domain = from.split("@")[1] ?? "";
   const pass = /dkim=pass/.test(ar) || /dmarc=pass/.test(ar) || (/spf=pass/.test(ar) && ar.includes(domain));
   const fail = /dmarc=fail/.test(ar);
-  return { verified: pass && !fail, note: pass ? "SPF/DKIM verified" : fail ? "DMARC failed" : "no SPF/DKIM pass header" };
+  const forged = fail || (/dkim=fail/.test(ar) && /spf=(fail|softfail)/.test(ar) && !pass);
+  return { verified: pass && !fail, forged, note: pass ? "SPF/DKIM verified" : forged ? "sender authentication FAILED (possible forgery)" : "no SPF/DKIM pass header" };
 }
 
-function applyChange(cur: Rules, c: z.infer<typeof RuleChange>): Rules {
+export function applyChange(cur: Rules, c: z.infer<typeof RuleChange>): Rules {
   const next: Rules = { ...cur, notes: [...cur.notes], blockedSymbols: [...cur.blockedSymbols], reportCc: [...cur.reportCc] };
-  const num = ["maxPositionPct", "entryPositionPct", "minCashPct", "maxHoldDays", "maxNewTradesPerDay", "confidenceBar", "stopLossPct", "takeProfitPct", "maxChasePct"] as const;
+  const num = ["maxPositionPct", "entryPositionPct", "minCashPct", "maxHoldDays", "maxNewTradesPerDay", "confidenceBar", "stopLossPct", "takeProfitPct", "maxChasePct", "minPrice", "newsMaxAgeHours"] as const;
   for (const k of num) if (c[k] !== null && c[k] !== undefined) (next as Record<string, unknown>)[k] = c[k];
   if (c.tradingEnabled !== null) next.tradingEnabled = c.tradingEnabled;
+  // A pause expressed as "0 trades a day" is a pause; a resume must undo either form.
+  if (next.maxNewTradesPerDay === 0 && c.maxNewTradesPerDay === 0) {
+    next.tradingEnabled = false;
+    next.maxNewTradesPerDay = cur.maxNewTradesPerDay || 8;
+  }
+  if (c.tradingEnabled === true) {
+    if (next.maxNewTradesPerDay === 0) next.maxNewTradesPerDay = 8;
+    next.notes = next.notes.filter((n) => !/\b(pause|halt|stop)\w*\b.*\b(new|trad|position|buy)/i.test(n));
+  }
   if (next.entryPositionPct > next.maxPositionPct) next.entryPositionPct = +(next.maxPositionPct * 0.8).toFixed(2);
+  // If Karthik sets the bar himself, pacing may only relax it a little.
+  if (c.confidenceBar !== null) next.confidenceFloor = Math.min(next.confidenceBar, Math.max(cur.confidenceFloor, next.confidenceBar - 0.05));
   if (next.confidenceFloor > next.confidenceBar) next.confidenceFloor = next.confidenceBar;
   for (const s of c.addBlockedSymbols) if (/^[A-Z.]{1,6}$/.test(s.toUpperCase()) && !next.blockedSymbols.includes(s.toUpperCase())) next.blockedSymbols.push(s.toUpperCase());
   next.blockedSymbols = next.blockedSymbols.filter((s) => !c.removeBlockedSymbols.map((x) => x.toUpperCase()).includes(s));
@@ -111,8 +130,9 @@ async function context(): Promise<string> {
 
 export async function handleEmail(m: { messageId: string; from: string; subject: string; text: string; headers: Map<string, unknown> }): Promise<string> {
   const from = m.from.toLowerCase();
-  const isKarthik = from === env.commandFrom;
   const auth = authOk(m.headers, from);
+  // Karthik's address alone is not enough if the receiving server says the sender was forged.
+  const isKarthik = from === env.commandFrom && !auth.forged;
   const row = await one<{ id: number }>(
     `insert into emails (message_id, direction, from_addr, to_addr, subject, body, authenticated) values ($1,'in',$2,$3,$4,$5,$6)
      on conflict (message_id) do nothing returning id`,
@@ -133,7 +153,7 @@ async function actOnEmail(
   m: { messageId: string; subject: string; text: string },
   from: string,
   isKarthik: boolean,
-  auth: { verified: boolean; note: string },
+  auth: { verified: boolean; forged: boolean; note: string },
 ): Promise<string> {
   const row = { id: rowId };
   const cur = await currentRules();
@@ -160,6 +180,20 @@ ${await context()}`,
   if (!isKarthik) {
     // Only Karthik's address can change anything. Others are logged, not answered (avoids being a spam relay).
     action = `${c.category} from an unauthorised sender: logged, no action`;
+    if (!/no-?reply|mailer-daemon|postmaster|notifications?@/i.test(from)) {
+      // A fixed reply that repeats nothing from the email, so the address can't be used as a relay.
+      const text = `Hello,\n\nThank you for your email. This system takes instructions only from Anchorline's investment head at his registered address${auth.forged ? ", and this message failed the sender check" : ""}. Your email has been logged and no action was taken. Nothing about the portfolio has changed.\n\nAnchorline Pilot (automated)`;
+      await sendMail({
+        to: from,
+        subject: m.subject.toLowerCase().startsWith("re:") ? m.subject : `Re: ${m.subject}`,
+        text,
+        html: `<div style="font-family:system-ui,sans-serif;font-size:14px;white-space:pre-wrap">${esc(text)}</div>`,
+        inReplyTo: m.messageId,
+        references: m.messageId,
+        classification: "reply:unauthorised",
+      }).catch(() => {});
+      action += "; sent a standard reply";
+    }
     await q("update emails set classification=$2, action_taken=$3 where id=$1", [row.id, c.category, action]);
     return action;
   }
@@ -169,12 +203,20 @@ ${await context()}`,
     const problems = safetyCheck(next);
     const parsed = RulesSchema.safeParse(next);
     if (problems.length || !parsed.success) {
-      // Refuse the unsafe parts by keeping the current values for them; keep the rest.
+      // Refuse only the unsafe or out-of-range parts (they keep their current values); apply the rest.
       next = { ...next, maxPositionPct: Math.min(next.maxPositionPct, 25), minCashPct: Math.max(next.minCashPct, 5), maxHoldDays: Math.min(next.maxHoldDays, 5) };
-      if (next.entryPositionPct > next.maxPositionPct) next.entryPositionPct = next.maxPositionPct * 0.8;
-      const again = RulesSchema.safeParse(next);
-      next = again.success ? again.data : cur.rules;
+      if (next.entryPositionPct > next.maxPositionPct) next.entryPositionPct = +(next.maxPositionPct * 0.8).toFixed(2);
       c.refused.push(...problems.map((p) => ({ request: "part of the change", why: p })));
+      for (let i = 0; i < 5; i++) {
+        const again = RulesSchema.safeParse(next);
+        if (again.success) break;
+        for (const issue of again.error.issues) {
+          const k = String(issue.path[0]) as keyof Rules;
+          (next as Record<string, unknown>)[k] = cur.rules[k];
+          c.refused.push({ request: `${k} = ${JSON.stringify((next as Record<string, unknown>)[k])}`, why: `outside the allowed range (${issue.message}); kept at the current value` });
+        }
+      }
+      if (!RulesSchema.safeParse(next).success) next = cur.rules;
     }
     if (JSON.stringify(next) !== JSON.stringify(cur.rules)) {
       const v = await saveRules(next, c.summary, row.id);
@@ -275,7 +317,7 @@ async function processInboxViaBridge(): Promise<string> {
     const seen = await one("select 1 from emails where message_id = $1", [m.messageId]);
     if (seen) continue;
     try {
-      const text = m.text.replace(/\n>.*$/gs, "").replace(/\nOn .{10,120} wrote:[\s\S]*$/, "").trim();
+      const text = stripQuoted(m.text);
       const res = await handleEmail({
         messageId: m.messageId,
         from: m.from,
@@ -286,8 +328,39 @@ async function processInboxViaBridge(): Promise<string> {
       out.push(`${m.from}: ${res}`);
     } catch (e) {
       out.push(`${m.from}: error ${String(e).slice(0, 150)}`);
-      break;
+      await giveUpAfterRetries(m, e).catch(() => {});
     }
   }
   return out.join(" | ") || "no new mail";
+}
+
+/** Drop the quoted earlier messages a reply carries (Gmail, Apple Mail, Outlook styles). */
+export function stripQuoted(t: string): string {
+  return (
+    t
+      .replace(/\r/g, "")
+      .replace(/\n>.*$/s, "")
+      .replace(/\nOn [^\n]{0,200}(\n[^\n]{0,200})?wrote:[\s\S]*$/, "")
+      .replace(/\n-{2,}\s*Original Message\s*-{2,}[\s\S]*$/i, "")
+      .replace(/\n_{5,}[\s\S]*$/, "")
+      .replace(/\nFrom: [^\n]+\n(Sent|Date): [\s\S]*$/, "")
+      .trim() || t.trim()
+  );
+}
+
+/** After three failed tries, log the email as failed and tell the sender, so one bad email never blocks the inbox. */
+async function giveUpAfterRetries(m: { messageId: string; from: string; subject: string; text: string }, e: unknown) {
+  const key = `emailFail:${m.messageId}`;
+  const n = ((await kvGet<number>(key)) ?? 0) + 1;
+  await kvSet(key, n);
+  if (n < 3) return;
+  const row = await one<{ id: number }>(
+    `insert into emails (message_id, direction, from_addr, to_addr, subject, body, authenticated, classification, action_taken)
+     values ($1,'in',$2,$3,$4,$5,false,'error',$6) on conflict (message_id) do nothing returning id`,
+    [m.messageId, m.from.toLowerCase(), env.gmailUser, m.subject, m.text.slice(0, 20000), `could not be processed automatically: ${String(e).slice(0, 200)}`],
+  );
+  if (row && m.from.toLowerCase() === env.commandFrom) {
+    const text = "Hello Karthik,\n\nYour email reached the pilot but could not be processed automatically. The current conditions are unchanged. Please resend it, ideally with one change per line.\n\nAnchorline Pilot (automated)";
+    await sendMail({ to: m.from, subject: `Re: ${m.subject}`, text, html: `<div style="white-space:pre-wrap">${esc(text)}</div>`, inReplyTo: m.messageId, classification: "reply:error" });
+  }
 }

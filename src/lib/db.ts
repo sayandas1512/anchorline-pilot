@@ -14,8 +14,21 @@ function client() {
 
 /** Run a parameterised query and return rows. */
 export async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
-  const rows = await client().query(text, params);
-  return rows as T[];
+  // Network blips happen (and a cold Neon compute can take a few seconds). Reads are retried on any network error;
+  // writes only when the connection was never made, so a write is never applied twice.
+  const isRead = /^\s*(select|with)\b/i.test(text);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const rows = await client().query(text, params);
+      return rows as T[];
+    } catch (e) {
+      const msg = `${String(e)} ${String((e as { sourceError?: { cause?: unknown } }).sourceError?.cause ?? "")}`;
+      const neverConnected = /CONNECT_TIMEOUT|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(msg);
+      const network = neverConnected || /fetch failed|ECONNRESET|socket|terminated/i.test(msg);
+      if (attempt >= 2 || !(neverConnected || (isRead && network))) throw e;
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+  }
 }
 
 export async function one<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T | null> {

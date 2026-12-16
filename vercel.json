@@ -1,8 +1,28 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["iad1"],
+  "regions": [
+    "iad1"
+  ],
   "schedules": {
-    "pilot-tick-a": { "schedule": "0-59/15 12-21 * * 1-5", "path": "/api/tick", "requestMethod": "GET" },
-    "pilot-tick-b": { "schedule": "7-59/15 12-21 * * 1-5", "path": "/api/tick", "requestMethod": "GET" }
+    "pilot-tick-a": {
+      "schedule": "0-59/15 12-21 * * 1-5",
+      "path": "/api/tick",
+      "requestMethod": "GET"
+    },
+    "pilot-tick-b": {
+      "schedule": "7-59/15 12-21 * * 1-5",
+      "path": "/api/tick",
+      "requestMethod": "GET"
+    },
+    "pilot-inbox-offhours": {
+      "schedule": "20 0-11,22-23 * * *",
+      "path": "/api/tick",
+      "requestMethod": "GET"
+    },
+    "pilot-inbox-weekend": {
+      "schedule": "20 12-21 * * 0,6",
+      "path": "/api/tick",
+      "requestMethod": "GET"
+    }
   }
 }

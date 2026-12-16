@@ -1,7 +1,7 @@
 // One "tick" of the autonomous system. Called every few minutes by the schedulers; decides what to do from the clock.
 import { alpaca, enforceAccountSafety, Order, Position } from "./alpaca";
 import { analyse, AnalystInput } from "./analyst";
-import { env, TARGET_COMPLETED_TRADES } from "./config";
+import { env, Rules, TARGET_COMPLETED_TRADES } from "./config";
 import { claimOnce, finishOnce, kvGet, kvSet, logRun, one, q, releaseOnce } from "./db";
 import { processInbox } from "./inbox";
 import { collectNews, fetchFilingText, NewsItem } from "./news";
@@ -113,7 +113,7 @@ export async function tick(opts: TickOptions = {}) {
   // 4. Exits (market open only).
   if (clock.is_open && !opts.dry) {
     try {
-      say(`exits: ${await manageExits(days, today, ny.minutes, rules.takeProfitPct, rules.stopLossPct, rules.maxPositionPct)}`);
+      say(`exits: ${await manageExits(days, today, ny.minutes, rules)}`);
     } catch (e) {
       say(`exits error: ${String(e).slice(0, 200)}`);
     }
@@ -311,7 +311,8 @@ async function sellTrade(t: TradeRow, pos: Position, reason: string) {
   await q("update trades set status='closing', exit_order_id=$2, exit_client_id=$3, exit_reason=$4 where id=$1", [t.id, o.id, cid, reason]);
 }
 
-async function manageExits(days: string[], today: string, nyMinutes: number, tp: number, sl: number, capPct: number): Promise<string> {
+async function manageExits(days: string[], today: string, nyMinutes: number, rules: Rules): Promise<string> {
+  const { takeProfitPct: tp, stopLossPct: sl, maxPositionPct: capPct } = rules;
   const open = await q<TradeRow>("select * from trades where status='open'");
   if (!open.length) return "no open positions";
   const positions = await alpaca.positions();
@@ -328,10 +329,14 @@ async function manageExits(days: string[], today: string, nyMinutes: number, tp:
     const plPct = Number(pos.unrealized_plpc) * 100;
     const weight = (Number(pos.market_value) / equity) * 100;
     const day = days.filter((d) => d > (t.entry_date ?? today) && d <= today).length + 1;
+    // Karthik may shorten the holding period by email: the stricter of the date set at entry and today's rule applies.
+    const ruleExit = t.entry_date ? addTradingDays(days, t.entry_date, rules.maxHoldDays - 1) : null;
+    const exitBy = [t.exit_by_date, ruleExit, env.pilotEnd].filter(Boolean).sort()[0] as string;
     let reason = "";
     if (flatten) reason = "Karthik asked by email to close all positions";
-    else if (t.exit_by_date && today > t.exit_by_date) reason = `holding limit passed (day ${day})`;
-    else if (t.exit_by_date && today === t.exit_by_date && nearClose)
+    else if (rules.blockedSymbols.includes(t.symbol)) reason = "Karthik's rules now block this stock";
+    else if (today > exitBy) reason = `holding limit passed (day ${day})`;
+    else if (today === exitBy && nearClose)
       reason = today === env.pilotEnd ? "pilot ends today: all positions closed" : `planned exit at the close of trading day ${day} (3-day limit)`;
     else if (plPct >= tp) reason = `take-profit: up ${plPct.toFixed(2)}%`;
     else if (plPct <= -sl) reason = `stop-loss: down ${plPct.toFixed(2)}%`;

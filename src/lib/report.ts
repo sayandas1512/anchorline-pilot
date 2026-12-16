@@ -141,6 +141,7 @@ export async function buildReport(kind: "daily" | "final" | "on-request") {
 export async function sendDailyReport(kind: "daily" | "final" | "on-request"): Promise<string> {
   const r = await buildReport(kind);
   const id = await sendMail({ to: env.reportTo, cc: r.cc, subject: r.subject, html: r.html, text: r.text, classification: `report:${kind}` });
-  await kvSet("lastReportAt", new Date().toISOString());
+  // An on-request report must not shift the window of the next evening report.
+  if (kind !== "on-request") await kvSet("lastReportAt", new Date().toISOString());
   return `sent "${r.subject}" (${id})`;
 }

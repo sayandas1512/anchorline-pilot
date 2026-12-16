@@ -1,5 +1,5 @@
 // Gemini calls with JSON output validated by Zod. Every call's tokens are priced and logged (daily cost).
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { env } from "./config";
 import { q } from "./db";
@@ -16,10 +16,12 @@ export async function generateJson<T extends z.ZodTypeAny>(opts: {
   prompt: string;
   schema: T;
   temperature?: number;
+  /** Low-latency mode for interactive answers (the chat): minimal model thinking. */
+  fast?: boolean;
 }): Promise<z.infer<T>> {
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" });
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < (opts.fast ? 2 : 3); attempt++) {
     try {
       const r = await ai().models.generateContent({
         model: env.geminiModel,
@@ -29,6 +31,7 @@ export async function generateJson<T extends z.ZodTypeAny>(opts: {
           temperature: opts.temperature ?? 0.2,
           responseMimeType: "application/json",
           responseJsonSchema: jsonSchema,
+          ...(opts.fast ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
         },
       });
       const u = r.usageMetadata ?? {};

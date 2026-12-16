@@ -46,7 +46,7 @@ export const RulesSchema = z.object({
   takeProfitPct: z.number().min(0.5).max(40),
   maxChasePct: z.number().min(0.5).max(20),       // skip if already up this much since the prior close
   newsMaxAgeHours: z.number().min(1).max(72),
-  minPrice: z.number().min(1).max(100),
+  minPrice: z.number().min(1).max(1000),
   minDollarVolume: z.number().min(1e6).max(1e9),
   blockedSymbols: z.array(z.string()),
   notes: z.array(z.string()),                     // free-text conditions from Karthik; applied to every decision
